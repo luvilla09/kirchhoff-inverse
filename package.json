@@ -1,0 +1,15 @@
+{
+  "name": "kirchhoff-inverse",
+  "version": "1.0.0",
+  "description": "A circuit simulator that runs backwards: draw the waveform you want, get the R, L and C values that produce it.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8080"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
