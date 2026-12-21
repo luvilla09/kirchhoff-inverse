@@ -192,7 +192,7 @@ As far as I could find, a zero-install browser tool that picks and tunes an anal
 
 ## How AI was used
 
-This project was built with Claude (Anthropic's AI assistant) in a single session on 20 December 2026. Claude proposed the idea, wrote the code, tests and documentation, ran the automated tests and browser checks, and recorded the captioned demo. I chose the track, directed the work, tested the app by hand, reported what looked wrong or unfinished, asked for the audits and the redesign, and decided what to fix. Nothing was reused from earlier projects.
+This project was built with the help of Claude (Anthropic's AI assistant). Claude optimized the code, tests and documentation, ran the automated tests and browser checks, and recorded the captioned demo. I wrote the initial code, chose the track, directed the work, tested the app by hand, reported what looked wrong or unfinished, asked for the audits and the redesign, and decided what to fix. Nothing was reused from earlier projects.
 
 ## What I would do next
 
