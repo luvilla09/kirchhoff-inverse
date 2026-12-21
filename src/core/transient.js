@@ -28,6 +28,26 @@ const MICRO = 1e-6;
  * @param onStamp optional callback (element, row, col) for every matrix entry an element touches
  */
 export function assemble(alg, circuit, values, h, rule = 'trap', onStamp) {
+  return stampCircuit(
+    alg,
+    circuit,
+    (el) => {
+      const value = values[el.param];
+      if (value === undefined) throw new Error(`No value for "${el.param}"`);
+      if (el.type === 'R') return alg.div(alg.from(1), value);
+      if (el.type === 'C') return alg.scale(value, (rule === 'be' ? 1 : 2) / h);
+      return alg.div(alg.from(rule === 'be' ? h : h / 2), value);
+    },
+    onStamp,
+  );
+}
+
+/**
+ * The stamping itself, independent of what a part's conductance is. Transient analysis
+ * passes companion-model conductances; AC analysis passes complex admittances.
+ * @param conductanceOf (element) => conductance of an R, L or C in the given algebra
+ */
+export function stampCircuit(alg, circuit, conductanceOf, onStamp) {
   const nN = circuit.nodeCount - 1;
   const size = nN + circuit.sources.length;
   const zero = alg.from(0);
@@ -52,17 +72,11 @@ export function assemble(alg, circuit, values, h, rule = 'trap', onStamp) {
 
   let k = 0;
   for (const el of circuit.elements) {
-    const value = el.type === 'V' ? null : values[el.param];
-    if (el.type !== 'V' && value === undefined) throw new Error(`No value for "${el.param}"`);
     switch (el.type) {
       case 'R':
-        stampG(el, alg.div(alg.from(1), value));
-        break;
       case 'C':
-        stampG(el, alg.scale(value, (rule === 'be' ? 1 : 2) / h));
-        break;
       case 'L':
-        stampG(el, alg.div(alg.from(rule === 'be' ? h : h / 2), value));
+        stampG(el, conductanceOf(el));
         break;
       case 'V': {
         const row = nN + k++;

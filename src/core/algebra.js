@@ -27,6 +27,27 @@ export const Real = Object.freeze({
   scale: (a, s) => a * s,
 });
 
+/**
+ * Complex numbers, for the frequency response (see ac.js). The same solver code that runs
+ * on floats and duals runs on these. `val` returns the magnitude, which LU pivoting needs.
+ */
+export const Complex = Object.freeze({
+  name: 'complex',
+  k: 0,
+  from: (x) => ({ re: x, im: 0 }),
+  val: (a) => Math.hypot(a.re, a.im),
+  grad: () => EMPTY,
+  add: (a, b) => ({ re: a.re + b.re, im: a.im + b.im }),
+  sub: (a, b) => ({ re: a.re - b.re, im: a.im - b.im }),
+  mul: (a, b) => ({ re: a.re * b.re - a.im * b.im, im: a.re * b.im + a.im * b.re }),
+  div: (a, b) => {
+    const d = b.re * b.re + b.im * b.im;
+    return { re: (a.re * b.re + a.im * b.im) / d, im: (a.im * b.re - a.re * b.im) / d };
+  },
+  neg: (a) => ({ re: -a.re, im: -a.im }),
+  scale: (a, s) => ({ re: a.re * s, im: a.im * s }),
+});
+
 export class Dual {
   /** @param {number} v value  @param {Float64Array} d partial derivatives */
   constructor(v, d) {

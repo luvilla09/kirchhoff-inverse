@@ -9,6 +9,7 @@ import { Circuit, step, pulse } from './circuit.js';
 import { simulate } from './transient.js';
 import { luFactor, luSolve } from './linalg.js';
 import { makeProblem, solve, levenbergMarquardt } from './optimize.js';
+import { frequencyResponse } from './ac.js';
 
 const V0 = 5;
 
@@ -174,7 +175,18 @@ export function runChecks() {
     add('Monotone descent', 'largest error ratio between consecutive accepted steps (must stay below 1)', worst, 1, plain);
   }
 
-  // 10. Linear solver residual
+  // 10. Frequency response on complex numbers: RC gain at cutoff is 1/√2, RLC gain at resonance is Q
+  {
+    const v = { R: 4.7e3, C: 100e-9 };
+    const fc = 1 / (2 * Math.PI * v.R * v.C);
+    const rcGain = frequencyResponse(rc(), v, ['out', 'gnd'], [fc])[0].mag;
+    const f0 = 1 / (2 * Math.PI * Math.sqrt(rlcValues.L * rlcValues.C));
+    const q = Math.sqrt(rlcValues.L / rlcValues.C) / rlcValues.R;
+    const rlcGain = frequencyResponse(rlc(), rlcValues, ['out', 'gnd'], [f0])[0].mag;
+    add('Frequency response', 'gain at RC cutoff against 1/√2 and at RLC resonance against Q, relative', Math.max(Math.abs(rcGain * Math.SQRT2 - 1), Math.abs(rlcGain / q - 1)), 1e-12);
+  }
+
+  // 11. Linear solver residual
   {
     const n = 6;
     let seed = 12345;
