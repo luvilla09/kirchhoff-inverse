@@ -11,6 +11,7 @@ import { makeProblem, solve, snapToE12, identifiability, adam, chooseCircuit, to
 import { parseNetlist, toSpice, NetlistError } from '../src/core/netlist.js';
 import { PRESETS, STEPS, OVERSAMPLE } from '../src/presets.js';
 import { runChecks } from '../src/core/verify.js';
+import { restingVoltage, restIsFixed, gapReport } from '../src/core/diagnose.js';
 
 // ---- ground-truth checks (shared with the browser panel) ----
 for (const check of runChecks()) {
@@ -326,4 +327,77 @@ test('time and frequency agree: the step response settles at the DC gain', () =>
   const dc = frequencyResponse(circuit, values, probe, [1e-4])[0].mag;
   const { y } = simulate(Real, circuit, values, { T: 50e-3, steps: 500, probe });
   assert.ok(Math.abs(y[499] / 5 - dc) < 1e-6, `${y[499] / 5} vs ${dc}`);
+});
+
+// ---- sketches no circuit can follow ----
+const rcNet = () => new Circuit().V('Vs', 'in', 'gnd', step(5)).R('R', 'in', 'out').C('C', 'out', 'gnd');
+const dividerNet = () => new Circuit().V('Vs', 'in', 'gnd', step(5)).R('R1', 'in', 'out').R('R2', 'out', 'gnd').C('C', 'out', 'gnd');
+
+test('the resting voltage follows from the resistors alone', () => {
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-4, `${a} vs ${b}`);
+  near(restingVoltage(rcNet(), { R: 2200, C: 1e-7 }, ['out', 'gnd']), 5);
+  near(restingVoltage(rlcNet(), { R: 36, L: 30e-3, C: 1e-6 }, ['out', 'gnd']), 5);
+  near(restingVoltage(dividerNet(), { R1: 1000, R2: 3000, C: 1e-7 }, ['out', 'gnd']), 3.75);
+  // a capacitor in series blocks direct current, so a high-pass output rests at zero
+  const highPass = new Circuit().V('Vs', 'in', 'gnd', step(5)).C('C', 'in', 'out').R('R', 'out', 'gnd');
+  near(restingVoltage(highPass, { R: 1000, C: 1e-6 }, ['out', 'gnd']), 0);
+});
+
+test('a node held only by capacitors has no resting voltage to report', () => {
+  const capDivider = new Circuit().V('Vs', 'in', 'gnd', step(5)).C('C1', 'in', 'out').C('C2', 'out', 'gnd');
+  assert.equal(restingVoltage(capDivider, { C1: 1e-6, C2: 1e-6 }, ['out', 'gnd']), null);
+});
+
+test('the resting voltage agrees with a long time-domain simulation', () => {
+  const values = { R1: 1500, R2: 4700, C: 2.2e-7 };
+  const { y } = simulate(Real, dividerNet(), values, { T: 50e-3, steps: 400, probe: ['out', 'gnd'], oversample: 2 });
+  assert.ok(Math.abs(y.at(-1) - restingVoltage(dividerNet(), values, ['out', 'gnd'])) < 1e-4);
+});
+
+test('parts can move a divider\u2019s resting voltage but not an RC or RLC filter\u2019s', () => {
+  assert.equal(restIsFixed(rcNet(), { R: 2200, C: 1e-7 }, ['out', 'gnd'], ['R', 'C']), true);
+  assert.equal(restIsFixed(rlcNet(), { R: 36, L: 30e-3, C: 1e-6 }, ['out', 'gnd'], ['R', 'L', 'C']), true);
+  assert.equal(restIsFixed(dividerNet(), { R1: 1000, R2: 3000, C: 1e-7 }, ['out', 'gnd'], ['R1', 'R2']), false);
+});
+
+test('a close fit is reported as a match and undrawn samples are ignored', () => {
+  const target = rlcTarget();
+  const y = Float64Array.from(target, (v) => v + 0.02);
+  for (let i = 300; i < 600; i++) target[i] = NaN;
+  const report = gapReport(target, y, 5);
+  assert.equal(report.matched, true);
+  assert.ok(Math.abs(report.rms - 0.02) < 1e-9);
+});
+
+test('a sketch that levels off above the input is fitted as closely as physics allows, and the reason is named', () => {
+  // overshoot to about 6 V, then sit at 5.4 V: no RLC circuit fed a 5 V step can stay there
+  const target = Float64Array.from({ length: 600 }, (_, i) => {
+    const f = i / 600;
+    return 5.4 * (1 - Math.exp(-9 * f)) + 1.4 * Math.exp(-(((f - 0.18) / 0.07) ** 2)) + 0.05 * Math.sin(40 * f);
+  });
+  const result = solve(rlcProblem(target), { R: 220, L: 10e-3, C: 1e-6 });
+  const rest = restingVoltage(rlcNet(), result.values, ['out', 'gnd']);
+  const report = gapReport(target, result.final.y, rest);
+  assert.equal(report.matched, false);
+  assert.equal(report.kind, 'level');
+  assert.ok(Math.abs(report.rest - 5) < 1e-3, `rest ${report.rest}`);
+  assert.ok(Math.abs(report.sketchLevel - 5.4) < 0.1, `sketch level ${report.sketchLevel}`);
+  // the fit really is the closest: nudging either free part makes the error larger
+  const problem = rlcProblem(target);
+  const base = problem.lossOf(problem.simulateReal(result.values));
+  for (const name of ['R', 'L']) {
+    for (const factor of [0.97, 1.03]) {
+      const moved = problem.lossOf(problem.simulateReal({ ...result.values, [name]: result.values[name] * factor }));
+      assert.ok(moved >= base, `${name} x ${factor}: ${moved} < ${base}`);
+    }
+  }
+});
+
+test('a curve the circuit cannot trace is reported as a shape gap, not a level gap', () => {
+  // a ringing sketch offered to a circuit that settled long ago at the same level
+  const target = Float64Array.from({ length: 600 }, (_, i) => 5 + 1.5 * Math.sin(i / 12) * (i < 420 ? 1 : 0));
+  const y = new Float64Array(600).fill(5);
+  const report = gapReport(target, y, 5);
+  assert.equal(report.matched, false);
+  assert.equal(report.kind, 'shape');
 });
