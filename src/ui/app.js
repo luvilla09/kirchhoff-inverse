@@ -2,7 +2,7 @@
 
 import { Real } from '../core/algebra.js';
 import { assemble } from '../core/transient.js';
-import { makeProblem, solve, snapToE12, identifiability, fitCircuit, rankCircuits, toleranceBand } from '../core/optimize.js';
+import { makeProblem, solveAsync, snapToE12, identifiability, fitCircuitAsync, rankCircuits, toleranceBand } from '../core/optimize.js';
 import { restingVoltage, restIsFixed, gapReport } from '../core/diagnose.js';
 import { parseNetlist, toSpice } from '../core/netlist.js';
 import { frequencyResponse, logSpace } from '../core/ac.js';
@@ -460,7 +460,7 @@ function selectPreset(id, { keepSketch = false, quiet = false } = {}) {
     } catch (err) {
       $('netlist-box').classList.remove('is-hidden');
       say(err.message, 'bad');
-      setState('warn', 'Netlist needs a fix');
+      setState('warn', 'Fix the netlist');
       return false;
     }
   } else {
@@ -679,7 +679,8 @@ async function findParts() {
   const start = values();
   let result;
   try {
-    result = solve(prob, start, { optimizer: state.optimizer });
+    // in slices, so the page keeps painting and listening while it searches
+    result = await solveAsync(prob, start, { optimizer: state.optimizer });
   } catch (err) {
     commit(start);
     setBusy(false);
@@ -715,12 +716,11 @@ async function pickCircuit() {
     for (const [i, p] of PRESETS.entries()) {
       say(`Trying ${p.name} (${i + 1} of ${PRESETS.length})…`);
       await painted();
-      const t0 = performance.now();
-      const fit = fitCircuit(
+      const fit = await fitCircuitAsync(
         { id: p.id, circuit: p.build(), probe: p.probe, params: p.params.map((q) => ({ ...q })) },
         { T: state.T, steps: STEPS, target: state.target, oversample: OVERSAMPLE },
       );
-      ms += performance.now() - t0;
+      ms += fit.result.stats.ms; // time spent searching, not waiting between slices
       fits.push(fit);
       scope.addGhost(fit.result.final.y, 'candidate');
       scope.draw();

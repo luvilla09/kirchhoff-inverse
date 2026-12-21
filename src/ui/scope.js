@@ -228,11 +228,19 @@ export class Scope {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = COLORS.text;
-    ctx.font = `800 ${small ? 16 : 22}px ${FONT_DISPLAY}`;
-    ctx.fillText('Draw the output you want', p.x + p.w * 0.6, cy);
+    // the display face is wide: shrink the title until it fits the plot, and centre it on small screens
+    const title = 'Draw the output you want';
+    let size = small ? 16 : 22;
+    ctx.font = `800 ${size}px ${FONT_DISPLAY}`;
+    while (size > 11 && ctx.measureText(title).width > p.w - 28) {
+      size -= 1;
+      ctx.font = `800 ${size}px ${FONT_DISPLAY}`;
+    }
+    const cx = p.x + p.w * (small ? 0.5 : 0.6);
+    ctx.fillText(title, cx, cy);
     ctx.fillStyle = COLORS.textSoft;
     ctx.font = `${small ? 12 : 14}px ${FONT_SANS}`;
-    ctx.fillText(small ? 'Drag across the screen.' : 'Drag across the screen with a mouse or a finger.', p.x + p.w * 0.6, cy + (small ? 22 : 28));
+    ctx.fillText(small ? 'Drag across the screen.' : 'Drag across the screen with a mouse or a finger.', cx, cy + (small ? 22 : 28));
   }
 
   draw() {
