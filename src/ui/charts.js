@@ -27,11 +27,13 @@ function niceStep(span, target) {
 /**
  * @param spec.series  [{ ys, color, width }]  x is the sample index
  * @param spec.yLog    logarithmic vertical axis
+ * @param spec.yRange  [lo, hi] fixed vertical range, with a tick every spec.yStep
+ * @param spec.tickFormat  (value) => label, instead of engineering notation
  * @param spec.unit    unit for the tick labels
  * @param spec.xTicks  [{ at: 0..1, label }]
  * @param spec.empty   text shown when there is nothing to plot
  */
-export function lineChart(canvas, { series, yLog = false, unit = '', xTicks = [], empty = '', dots = false }) {
+export function lineChart(canvas, { series, yLog = false, yRange = null, yStep = 1, tickFormat = null, unit = '', xTicks = [], empty = '', dots = false }) {
   const { ctx, w, h, dpr } = setup(canvas);
   if (!w || !h) return;
   const m = { left: 62, right: 14, top: 14, bottom: 26 };
@@ -46,7 +48,10 @@ export function lineChart(canvas, { series, yLog = false, unit = '', xTicks = []
   let hi = 1;
   let ticks = [];
   if (hasData) {
-    if (yLog) {
+    if (yRange) {
+      [lo, hi] = yRange;
+      for (let v = lo; v <= hi + yStep / 1e6; v += yStep) ticks.push(v);
+    } else if (yLog) {
       lo = Math.floor(Math.log10(Math.min(...all)) - 1e-9);
       hi = Math.ceil(Math.log10(Math.max(...all)) + 1e-9);
       if (hi === lo) hi = lo + 1;
@@ -74,7 +79,7 @@ export function lineChart(canvas, { series, yLog = false, unit = '', xTicks = []
     ctx.lineTo(p.x + p.w, y);
     ctx.stroke();
     ctx.fillStyle = COLORS.textSoft;
-    ctx.fillText(formatEng(yLog ? 10 ** t : t, unit, { digits: 2, trim: true }), p.x - 7, y);
+    ctx.fillText(tickFormat ? tickFormat(t) : formatEng(yLog ? 10 ** t : t, unit, { digits: 2, trim: true }), p.x - 7, y);
   }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';

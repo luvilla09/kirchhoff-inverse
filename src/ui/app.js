@@ -4,6 +4,7 @@ import { Real } from '../core/algebra.js';
 import { assemble } from '../core/transient.js';
 import { makeProblem, solve, snapToE12, identifiability, fitCircuit, rankCircuits, toleranceBand } from '../core/optimize.js';
 import { parseNetlist, toSpice } from '../core/netlist.js';
+import { frequencyResponse, logSpace } from '../core/ac.js';
 import { formatEng, parseEng, nearestE12 } from '../core/units.js';
 import { runChecks } from '../core/verify.js';
 import { PRESETS, STEPS, OVERSAMPLE, V_STEP, DEFAULT_AXES, DEFAULT_NETLIST } from '../presets.js';
@@ -22,6 +23,9 @@ const painted = async () => {
 const volts = (x) => formatEng(x, 'V');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const MIN_SKETCH = 20; // samples needed before a sketch is worth fitting
+const BODE_FREQS = logSpace(10, 1e6, 201);
+/** A pause that respects "skip" and reduced-motion settings. */
+const pause = (ms) => (reducedMotion.matches || state.skip ? Promise.resolve() : new Promise((resolve) => setTimeout(resolve, ms)));
 
 const state = {
   preset: null,
@@ -286,6 +290,40 @@ function drawSens(prob, ev) {
   note.append(' grew by a factor of e. These are exact derivatives, carried through every time step by dual numbers.');
 }
 
+/** Gain against frequency, from the same circuit equations solved on complex numbers. */
+function drawBode() {
+  let resp = [];
+  try {
+    resp = frequencyResponse(state.circuit, values(), state.preset.probe, BODE_FREQS);
+  } catch {
+    resp = [];
+  }
+  const db = resp.map((r) => Math.max(-80, r.db));
+  const top = resp.length ? Math.max(20, 20 * Math.ceil((Math.max(...db) + 0.01) / 20)) : 20;
+  lineChart($('bode'), {
+    series: [{ ys: db, color: COLORS.trace, width: 2 }],
+    yRange: [-80, top],
+    yStep: 20,
+    tickFormat: (t) => `${String(t).replace('-', '−')} dB`,
+    xTicks: [0, 1, 2, 3, 4, 5].map((d) => ({ at: d / 5, label: d === 0 || d === 2 || d === 5 ? formatEng(10 ** (d + 1), 'Hz', { trim: true }) : '' })),
+    empty: 'No response to show for this circuit.',
+  });
+  const note = $('bode-note');
+  if (!resp.length) {
+    note.textContent = '';
+    return;
+  }
+  let peak = 0;
+  resp.forEach((r, i) => {
+    if (r.db > resp[peak].db + 1e-9) peak = i;
+  });
+  const dB = (x) => `${(Math.abs(x) < 0.05 ? 0 : x).toFixed(1).replace('-', '−')} dB`;
+  let text = peak === 0 ? `Gain at low frequency ${dB(resp[0].db)}.` : `Peak ${dB(resp[peak].db)} at ${formatEng(resp[peak].f, 'Hz')}.`;
+  const down = resp.findIndex((r, i) => i > peak && r.db <= resp[peak].db - 3);
+  if (down > 0) text += ` Down 3 dB from that by ${formatEng(resp[down].f, 'Hz')}.`;
+  note.textContent = `${text} Gain for a sine-wave input, found by running the same circuit equations on complex numbers.`;
+}
+
 function drawLoss() {
   const n = state.history.length;
   lineChart($('loss'), {
@@ -333,6 +371,7 @@ function refresh() {
   $('derived').textContent = state.preset.derived(values()) + toleranceNote;
   $('rms').textContent = prob.M ? volts(Math.sqrt(ev.loss)) : '–';
   drawSens(prob, ev);
+  drawBode();
   drawMatrix();
   return { prob, ev };
 }
@@ -350,7 +389,7 @@ function setBusy(busy) {
   state.busy = busy;
   scope.enabled = !busy;
   $('solve').textContent = busy ? 'Skip the animation' : 'Find the parts';
-  for (const id of ['snap', 'auto', 'spice', 'example', 'clear', 'span', 'method', 'tol', 'recheck', 'netlist', 'apply-netlist']) {
+  for (const id of ['snap', 'auto', 'spice', 'demo', 'example', 'clear', 'span', 'method', 'tol', 'recheck', 'netlist', 'apply-netlist']) {
     $(id).disabled = busy;
   }
   $('solve').disabled = false;
@@ -723,6 +762,48 @@ async function snap() {
   say(message);
 }
 
+/**
+ * One click shows the whole idea: a ringing curve is sketched while the RC filter is
+ * selected, the search switches to the circuit that can produce it, and the parts are
+ * rounded to stock values.
+ */
+async function playDemo() {
+  if (state.busy) return;
+  selectPreset('rc', { quiet: true });
+  state.skip = false;
+  setBusy(true);
+  setState('busy', 'Demo');
+  say('Demo, step 1 of 3. A curve that overshoots and rings is sketched. The RC filter selected here can never do that.');
+
+  // the step response of a series RLC (33 Ω, 15 mH, 1 µF), with a little hand wobble
+  const alpha = 1100; // decay R/2L, 1/s
+  const wd = 8090; // ringing √(1/LC − α²), rad/s
+  const curve = (i) => {
+    const t = ((i + 1) / STEPS) * state.T;
+    const x = i / STEPS;
+    return (
+      V_STEP * (1 - Math.exp(-alpha * t) * (Math.cos(wd * t) + (alpha / wd) * Math.sin(wd * t))) +
+      0.05 * Math.sin(2 * Math.PI * 5.3 * x + 0.4) +
+      0.03 * Math.sin(2 * Math.PI * 11.7 * x + 2.1)
+    );
+  };
+  const last = STEPS - 8;
+  for (let i = 0; i < last; ) {
+    const end = reducedMotion.matches || state.skip ? last : Math.min(last, i + 7);
+    for (; i < end; i++) state.target[i] = curve(i);
+    scope.draw();
+    await frame();
+  }
+  refresh();
+  await pause(700);
+  setBusy(false);
+
+  await pickCircuit(); // step 2: try every circuit, switch to the one that fits
+  await pause(1500);
+  await snap(); // step 3: round to stock values
+  say(`${$('status').textContent} That was the whole flow. Clear the sketch and draw your own.`);
+}
+
 async function copySpice() {
   const text = toSpice(state.circuit, values(), {
     title: `Kirchhoff^-1 export: ${state.preset.name}`,
@@ -815,6 +896,7 @@ $('solve').addEventListener('click', guarded(findParts));
 $('auto').addEventListener('click', guarded(pickCircuit));
 $('snap').addEventListener('click', guarded(snap));
 $('spice').addEventListener('click', guarded(copySpice));
+$('demo').addEventListener('click', guarded(playDemo));
 $('example').addEventListener('click', loadExample);
 $('clear').addEventListener('click', clearSketch);
 $('recheck').addEventListener('click', verify);
@@ -845,6 +927,7 @@ document.addEventListener('keydown', (e) => {
 window.addEventListener('resize', () => {
   if (!state.preset) return;
   drawLoss();
+  drawBode();
   const r = problem();
   drawSens(r, r.evaluate(r.uFromValues(values())));
 });
