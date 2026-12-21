@@ -35,14 +35,17 @@
     </div>
   </div>
   <div class="hero">
-    <h1><span class="line">A circuit simulator</span> <span class="line grad">that runs backwards.</span></h1>
+    <h1><span class="line">A circuit simulator</span> <span class="line">that runs backwards.</span></h1>
     <p class="lede">Sketch the voltage you want to see. It picks the circuit, works out the resistor, inductor and capacitor values that produce it, and rounds them to parts you can buy.</p>
   </div>
 </header>
 
 <main>
   <section class="instrument" aria-label="Workbench">
-    <nav class="circuits" id="circuits" aria-label="Circuit"></nav>
+    <div class="head">
+      <nav class="circuits" id="circuits" aria-label="Circuit"></nav>
+      <span class="state" id="state" data-kind="ready"><i></i><span>Ready</span></span>
+    </div>
 
     <div class="bench">
       <div class="scope-col">
@@ -52,7 +55,6 @@
           <span class="chip"><i class="key key-dash"></i><span id="level">5 V input</span></span>
           <span class="chip chip-gap"><i class="key key-gap"></i>Gap</span>
           <span class="chip">Time <b id="tdiv"></b></span>
-          <span class="state" id="state" data-kind="ready"><i></i><span>Ready</span></span>
         </div>
         <div class="under">
           <div class="tools">

@@ -131,7 +131,7 @@ One part per line: name, two nodes, value. `?` after a value lets the solver cho
 
 ## Verification
 
-`node --test` runs 51 tests, and GitHub Actions runs them on every push. Twelve of them are ground-truth checks (closed-form responses, finite differences, residuals); the page runs the same twelve in your browser under **Numerical checks**.
+`node --test` runs 53 tests, and GitHub Actions runs them on every push. Twelve of them are ground-truth checks (closed-form responses, finite differences, residuals); the page runs the same twelve in your browser under **Numerical checks**.
 
 | Check | Measured | Limit |
 |---|---|---|
@@ -155,6 +155,7 @@ The other tests cover:
 - **Tolerance band** against brute-force corner simulation.
 - **Frequency response:** complex arithmetic, gain and phase at cutoff, roll-off slope, band-pass peak, and time-domain against frequency-domain agreement.
 - **Out-of-reach sketches:** the resting voltage against a long simulation, and a sketch that levels off above the input is fitted to a local optimum and reported with the right reason.
+- **Search in slices:** the pausing search returns exactly the values, error and step count of the one-shot search.
 - Dual-number arithmetic, LU on duals, singular-matrix reporting, MNA stamps, DC behaviour, unit parsing and formatting, the E12 series, fitting a partial noisy sketch, E12 snapping, identifiability, SPICE export.
 
 ## Run it locally
@@ -179,7 +180,7 @@ A local server is needed because browsers do not load ES modules from `file://`.
 - **E12 is coarse** (values about 20 % apart). When a fixed part leaves the search little room, snapping can cost a lot of accuracy, and the page reports the before and after error.
 - The **example sketches** are synthetic: the response of a hidden set of values plus a small wobble that imitates a hand. Freehand sketches go through exactly the same code.
 - Tested by automated runs in Chrome, Firefox and WebKit (Safari's engine) on desktop, at laptop window sizes down to 1280×665, and at phone widths down to 320 px in Chrome. Not tested on a physical phone or tablet, or with a screen reader.
-- **The search runs on the main thread.** Comparing five circuits takes one to two seconds in chunks of up to about half a second on a slow machine; a Web Worker would remove those pauses.
+- **The search shares the page's thread.** It runs in short slices and hands control back between them, so the page keeps painting and listening; the longest pause measured on a slow two-core machine was about 0.2 s while comparing five circuits. A Web Worker would remove the pauses entirely. Adam, the comparison method, still runs as one slice.
 
 ## Prior art and what is new here
 
@@ -191,7 +192,7 @@ As far as I could find, a zero-install browser tool that picks and tunes an anal
 
 ## How AI was used
 
-This project was built with Claude (Anthropic's AI assistant). Claude researched the idea and wrote the code, tests and documentation in a single session on 20 December 2026. I chose the project, directed the work, ran the tests, tried the app by hand and recorded the demo. Nothing was reused from earlier projects.
+This project was built with Claude (Anthropic's AI assistant) in a single session on 20 December 2026. Claude proposed the idea, wrote the code, tests and documentation, ran the automated tests and browser checks, and recorded the captioned demo. I chose the track, directed the work, tested the app by hand, reported what looked wrong or unfinished, asked for the audits and the redesign, and decided what to fix. Nothing was reused from earlier projects.
 
 ## What I would do next
 

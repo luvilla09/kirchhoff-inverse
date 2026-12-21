@@ -171,14 +171,6 @@ a.pill:hover { color: var(--text); border-color: #36435c; }
 
 .hero h1 .line { display: block; white-space: nowrap; }
 
-/* the second line takes the colour of the trace */
-.hero h1 .grad {
-  background: linear-gradient(90deg, var(--trace) 10%, var(--amber));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
 .lede {
   max-width: 46ch;
   padding-bottom: 5px;
@@ -678,7 +670,7 @@ table.matrix tbody th {
 
 table.matrix tbody th { text-align: left; padding-left: 0; }
 table.matrix td { background: var(--panel); transition: background-color 0.12s; }
-table.matrix td.zero { color: #4a5873; }
+table.matrix td.zero { color: #727e96; }
 table.matrix td.hit {
   background: color-mix(in srgb, var(--c) 28%, var(--panel));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent);
@@ -752,7 +744,16 @@ table.checks .num { font-family: var(--mono); letter-spacing: -0.04em; font-size
   box-shadow: 0 50px 110px -60px #000, inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-.circuits { gap: 4px; padding: 8px; }
+/* the top edge of the instrument: circuit tabs on the left, the run light on the right */
+.head {
+  display: flex;
+  align-items: center;
+  background: var(--panel-deep);
+  border-bottom: 1px solid var(--line);
+}
+
+.circuits { flex: 1 1 auto; min-width: 0; gap: 4px; padding: 8px; background: none; border-bottom: 0; }
+.head .state { flex: none; margin: 0 12px 0 6px; }
 
 .circuits button {
   border-radius: 9px;
@@ -778,13 +779,13 @@ table.checks .num { font-family: var(--mono); letter-spacing: -0.04em; font-size
   letter-spacing: 0.06em;
 }
 
-.readouts { font-size: 10.5px; gap: 6px 14px; letter-spacing: 0.05em; }
+.readouts { font-size: 12px; gap: 6px 18px; letter-spacing: 0.04em; }
 .chip b, .field select { text-transform: none; letter-spacing: 0; font-weight: 500; }
-.chip b { font-size: 12px; }
-.chip { gap: 6px; }
-.state { padding: 6px 10px 6px 9px; border-radius: 7px; font-size: 10.5px; }
-.field { font-size: 11px; }
-.rms { font-size: 11px; }
+.chip b { font-size: 12.5px; }
+.chip { gap: 7px; }
+.state { padding: 7px 11px 7px 10px; border-radius: 7px; font-size: 11.5px; letter-spacing: 0.05em; }
+.field { font-size: 12px; letter-spacing: 0.04em; }
+.rms { font-size: 12px; letter-spacing: 0.04em; }
 
 .rms output {
   font-weight: 500;
@@ -831,7 +832,7 @@ select {
 .blurb { font-size: 14.5px; }
 
 .sch-name { font: 600 12.5px var(--sans); }
-.sch-value { font: 400 11px var(--mono); letter-spacing: 0; }
+.sch-value { font: 400 11.5px var(--mono); letter-spacing: 0; }
 .sch-note { font: 700 14px var(--mono); }
 
 .part { grid-template-columns: 30px minmax(60px, 1fr) 106px 60px; padding: 9px 6px; }
@@ -847,11 +848,10 @@ select {
 .part-lock {
   border-radius: 7px;
   padding: 8px 0;
-  font-size: 10.5px;
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
   color: var(--soft);
 }
-
-.part-lock[aria-pressed="true"] { letter-spacing: 0.06em; }
 
 .derived { font: 400 12px/1.5 var(--mono); }
 .status { font-size: 14.5px; }
@@ -892,9 +892,9 @@ select {
 
 .panel h3 {
   margin-bottom: 14px;
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.2;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   color: var(--soft);
 }
 
@@ -903,7 +903,7 @@ select {
 .note { font-size: 13.5px; line-height: 1.5; }
 
 table.matrix { font: 400 12.5px/1.3 var(--mono); letter-spacing: 0; }
-table.matrix thead th, table.matrix tbody th { font: 400 11.5px/1.3 var(--mono); }
+table.matrix thead th, table.matrix tbody th { font: 400 12px/1.3 var(--mono); }
 table.matrix td { background: var(--panel-deep); }
 
 .how { gap: 22px 28px; }
@@ -930,8 +930,8 @@ table.checks .num { font: 400 12px/1.5 var(--mono); letter-spacing: 0; color: va
   border: 1px solid rgba(78, 227, 154, 0.42);
   border-radius: 5px;
   background: rgba(78, 227, 154, 0.09);
-  font: 700 10.5px/1 var(--mono);
-  letter-spacing: 0.08em;
+  font: 700 11px/1 var(--mono);
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--ok);
 }
@@ -961,7 +961,8 @@ table.checks .num { font: 400 12px/1.5 var(--mono); letter-spacing: 0; color: va
   .masthead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 26px; padding-bottom: 14px; }
   .topbar, .hero { display: contents; }
   .brand { order: 1; }
-  .hero h1 { order: 2; font-size: 21px; line-height: 1.15; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* sized from the room left between the name and the status pills, so it is never cut off */
+  .hero h1 { order: 2; font-size: clamp(15px, calc((100vw - 692px) / 31), 21px); line-height: 1.15; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hero h1 .line { display: inline; }
   .topbar-right { order: 3; }
   .lede { display: none; }
@@ -973,8 +974,10 @@ table.checks .num { font: 400 12px/1.5 var(--mono); letter-spacing: 0; color: va
   .parts { min-height: 0; }
 }
 
-@media (min-width: 1041px) and (max-width: 1340px) {
-  .chip-gap { display: none; }
+@media (max-height: 880px) and (min-width: 1041px) and (max-width: 1200px) {
+  /* narrower laptops: the source link moves out of the top bar (it is also in the footer) to leave room for the headline */
+  .pill-link { display: none; }
+  .hero h1 { font-size: clamp(15px, calc((100vw - 542px) / 31), 21px); }
 }
 
 /* ---------- narrow screens ---------- */
@@ -984,6 +987,9 @@ table.checks .num { font: 400 12px/1.5 var(--mono); letter-spacing: 0; color: va
   .parts-col { border-left: 0; border-top: 1px solid var(--line); }
   #scope { flex: none; min-height: 0; aspect-ratio: 16 / 10; }
   .hero, .section-head { grid-template-columns: minmax(0, 1fr); }
+  .head { flex-wrap: wrap; }
+  .circuits { flex-basis: 100%; }
+  .head .state { margin: 0 0 9px 10px; }
   .hero h1 { font-size: clamp(28px, 6.4vw, 44px); }
   .hero h1 .line { white-space: normal; }
   .section-head { margin-top: 56px; }
@@ -1015,9 +1021,12 @@ table.checks .num { font: 400 12px/1.5 var(--mono); letter-spacing: 0; color: va
   .tools .btn { padding: 9px 11px; font-size: 14px; }
 }
 
-@media (max-width: 360px) {
-  /* the smallest phones: let the measured value wrap under its limit instead of pushing the page sideways */
-  table.checks .num { white-space: normal; }
+@media (max-width: 600px) {
+  /* each check becomes a small block: badge, description, then the measured value underneath */
+  table.checks, table.checks tbody { display: block; }
+  table.checks tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+  table.checks td { display: block; padding: 0; border: 0; }
+  table.checks .num { grid-column: 2; text-align: left; white-space: normal; }
 }
 
 @media (prefers-reduced-motion: reduce) {
