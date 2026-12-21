@@ -268,11 +268,14 @@ code {
 @keyframes pulse { from { opacity: 0.35; } to { opacity: 1; } }
 
 #scope {
+  /* never taller than the window, so a whole sketch and its buttons fit in one view */
+  --cap: max(320px, calc(100vh - 132px));
   display: block;
   width: 100%;
   /* fills the height of the instrument beside the control column */
   flex: 1 1 0;
-  min-height: 430px;
+  min-height: min(430px, var(--cap));
+  max-height: var(--cap);
   border-radius: 14px;
   background: var(--screen);
   box-shadow: 0 0 0 1px #000, 0 0 0 2px var(--line), 0 24px 50px -30px #000;
@@ -286,9 +289,9 @@ code {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 24px;
+  gap: 10px 24px;
   flex-wrap: wrap;
-  margin-top: 16px;
+  margin-bottom: 12px;
 }
 
 .tools,
@@ -698,6 +701,23 @@ table.checks .num { font-family: var(--mono); letter-spacing: -0.04em; font-size
 
 .colophon a { color: var(--cyan); }
 
+/* ---------- short windows (most laptops): keep the first screen useful ---------- */
+
+@media (max-height: 800px) and (min-width: 1041px) {
+  body { padding-top: 18px; }
+  .masthead { padding-bottom: 14px; }
+  .brand svg { width: 46px; }
+  .masthead h1 { font-size: 44px; }
+  .lede { font-size: 15px; line-height: 1.4; }
+  .lede strong { font-size: 19px; margin-bottom: 2px; }
+  .circuits { padding: 7px 10px; }
+  .scope-col { padding-top: 12px; }
+  .parts-col { padding-top: 14px; }
+  .blurb { min-height: 0; }
+  #schematic { max-height: 136px; margin: 0 0 2px; }
+  .parts { min-height: 0; }
+}
+
 /* ---------- narrow screens ---------- */
 
 @media (max-width: 1040px) {
@@ -720,11 +740,20 @@ table.checks .num { font-family: var(--mono); letter-spacing: -0.04em; font-size
   .scope-col { padding: 12px 12px 16px; }
   .parts-col { padding: 16px 14px; }
   .circuits button { flex: 0 0 auto; padding: 9px 14px; }
+  /* the row scrolls sideways: fade its right edge so the hidden tabs are hinted at */
+  .circuits { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); padding-right: 36px; }
   #scope { aspect-ratio: 4 / 3.3; border-radius: 10px; }
   .state { margin-left: 0; }
   .how { grid-template-columns: 1fr; }
   .part { grid-template-columns: 30px minmax(40px, 1fr) 96px 56px; gap: 8px; }
   .btn-primary { width: 100%; }
+  .tools { gap: 8px; }
+  .tools .btn { padding: 9px 11px; font-size: 14px; }
+}
+
+@media (max-width: 360px) {
+  /* the smallest phones: let the measured value wrap under its limit instead of pushing the page sideways */
+  table.checks .num { white-space: normal; }
 }
 
 @media (prefers-reduced-motion: reduce) {

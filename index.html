@@ -44,7 +44,6 @@
           <span class="chip">Time <b id="tdiv"></b></span>
           <span class="state" id="state" data-kind="ready"><i></i><span>Ready</span></span>
         </div>
-        <canvas id="scope" aria-label="Oscilloscope screen. Draw the target waveform with a pointer, or use the Load the example sketch button."></canvas>
         <div class="under">
           <div class="tools">
             <button class="btn btn-demo" id="demo" type="button">Play the demo</button>
@@ -53,6 +52,7 @@
           </div>
           <p class="rms"><span>RMS error</span><output id="rms">–</output></p>
         </div>
+        <canvas id="scope" aria-label="Oscilloscope screen. Draw the target waveform with a pointer, or use the Load the example sketch button."></canvas>
         <div class="options">
           <label class="check"><input type="checkbox" id="tol"> Show what ±5 % parts do to the output</label>
           <label class="field">Screen width
@@ -103,17 +103,17 @@
   <section class="panels" aria-label="Under the hood">
     <div class="panel">
       <h2>Error after each step</h2>
-      <canvas id="loss" class="chart"></canvas>
+      <canvas id="loss" class="chart" role="img" aria-label="Chart: RMS error between the sketch and the circuit after each solver step, on a logarithmic scale."></canvas>
       <p class="note">RMS distance between the sketch and the circuit, on a logarithmic scale.</p>
     </div>
     <div class="panel">
       <h2>How each part moves the output</h2>
-      <canvas id="sens" class="chart"></canvas>
+      <canvas id="sens" class="chart" role="img" aria-label="Chart: how the output would change at each instant if each free part grew. Described in the note below."></canvas>
       <p class="note" id="sens-note"></p>
     </div>
     <div class="panel">
       <h2>Frequency response</h2>
-      <canvas id="bode" class="chart"></canvas>
+      <canvas id="bode" class="chart" role="img" aria-label="Chart: gain of the circuit against frequency. The key figures are in the note below."></canvas>
       <p class="note" id="bode-note"></p>
     </div>
   </section>

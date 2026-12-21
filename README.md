@@ -131,7 +131,7 @@ One part per line: name, two nodes, value. `?` after a value lets the solver cho
 
 ## Verification
 
-`node --test` runs 49 tests, and GitHub Actions runs them on every push. Twelve of them are ground-truth checks (closed-form responses, finite differences, residuals); the page runs the same twelve in your browser under **Numerical checks**.
+`node --test` runs 51 tests, and GitHub Actions runs them on every push. Twelve of them are ground-truth checks (closed-form responses, finite differences, residuals); the page runs the same twelve in your browser under **Numerical checks**.
 
 | Check | Measured | Limit |
 |---|---|---|
@@ -178,7 +178,8 @@ A local server is needed because browsers do not load ES modules from `file://`.
 - **The tolerance band is first order** and worst case. It is a guide, not a Monte Carlo yield figure.
 - **E12 is coarse** (values about 20 % apart). When a fixed part leaves the search little room, snapping can cost a lot of accuracy, and the page reports the before and after error.
 - The **example sketches** are synthetic: the response of a hidden set of values plus a small wobble that imitates a hand. Freehand sketches go through exactly the same code.
-- Tested by automated runs in Chrome, Firefox and WebKit (Safari's engine) on desktop, and at phone size in Chrome. Not tested on a physical phone or tablet.
+- Tested by automated runs in Chrome, Firefox and WebKit (Safari's engine) on desktop, at laptop window sizes down to 1280×665, and at phone widths down to 320 px in Chrome. Not tested on a physical phone or tablet, or with a screen reader.
+- **The search runs on the main thread.** Comparing five circuits takes one to two seconds in chunks of up to about half a second on a slow machine; a Web Worker would remove those pauses.
 
 ## Prior art and what is new here
 
