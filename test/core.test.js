@@ -401,3 +401,22 @@ test('a curve the circuit cannot trace is reported as a shape gap, not a level g
   assert.equal(report.matched, false);
   assert.equal(report.kind, 'shape');
 });
+
+test('a flat sketch away from the resting voltage is named as a level gap too', () => {
+  // a hand-drawn flat line at 2 V, offered to a circuit that rests at 5 V
+  const target = Float64Array.from({ length: 600 }, (_, i) => 2 + 0.01 * Math.sin(i / 7));
+  const y = Float64Array.from({ length: 600 }, (_, i) => 5 * (1 - Math.exp(-i / 40)));
+  const report = gapReport(target, y, 5);
+  assert.equal(report.kind, 'level');
+  assert.ok(Math.abs(report.sketchLevel - 2) < 0.02);
+});
+
+test('part shorthand such as 4k7 and 2M2 is read like 4.7k and 2.2M', () => {
+  const near = (a, b) => assert.ok(Math.abs(a / b - 1) < 1e-12, `${a} vs ${b}`);
+  near(parseEng('4k7'), 4700);
+  near(parseEng('2M2'), 2.2e6);
+  near(parseEng('4R7'), 4.7);
+  near(parseEng('4n7'), 4.7e-9);
+  near(parseEng('4.7k'), 4700);
+  assert.ok(Number.isNaN(parseEng('k7')));
+});
