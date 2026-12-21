@@ -35,7 +35,7 @@ Already know the circuit? Choose its tab and press **Find the parts**. Have a ci
 | **Stock parts** | Searches the neighbouring E12 values jointly for the best buildable set. |
 | **Tolerance band** | Shows how far the output can move if every part is off by 5 %, computed from exact sensitivities. |
 | **Frequency response** | A Bode magnitude plot of the current design, from the same circuit equations solved on complex numbers. |
-| **Honest answers** | Detects when a sketch cannot pin down every part (an RC filter only depends on R·C) and names the parts that trade off. |
+| **Honest answers** | Detects when a sketch cannot pin down every part (an RC filter only depends on R·C) and names the parts that trade off. When a drawing is out of a circuit's reach it returns the closest curve and says why, for example "your sketch levels off near 5.33 V, but this circuit always comes to rest at 5.00 V". |
 | **Export** | Copies the design as a SPICE netlist. |
 | **Glass box** | Live MNA matrix with per-part stamps, sensitivity curves, error per solver step, and the numerical checks running in the page. |
 
@@ -70,6 +70,7 @@ flowchart LR
 | Simulator | `src/core/transient.js` | Modified nodal analysis, trapezoidal and backward-Euler integration |
 | Inverse design | `src/core/optimize.js` | Halton sweep, Levenberg–Marquardt, Adam, E12 snapping, circuit selection, tolerance band, identifiability test |
 | Frequency response | `src/core/ac.js` | AC analysis: the same stamping and LU code on complex numbers |
+| Out-of-reach sketches | `src/core/diagnose.js` | Resting voltage from a DC solve, and the reason a closest fit still falls short |
 | Netlist text | `src/core/netlist.js` | Parser with line-numbered errors, SPICE export |
 | Ground truth | `src/core/verify.js` | Checks shared by the test suite and the page |
 | Page | `src/ui/*`, `src/presets.js` | Drawable oscilloscope screen, schematic, charts, matrix inspector |
@@ -130,7 +131,7 @@ One part per line: name, two nodes, value. `?` after a value lets the solver cho
 
 ## Verification
 
-`node --test` runs 42 tests, and GitHub Actions runs them on every push. Twelve of them are ground-truth checks (closed-form responses, finite differences, residuals); the page runs the same twelve in your browser under **Numerical checks**.
+`node --test` runs 49 tests, and GitHub Actions runs them on every push. Twelve of them are ground-truth checks (closed-form responses, finite differences, residuals); the page runs the same twelve in your browser under **Numerical checks**.
 
 | Check | Measured | Limit |
 |---|---|---|
@@ -153,6 +154,7 @@ The other tests cover:
 - **Custom netlists:** a third-order filter typed as text is tuned back to hidden values from its waveform alone; the netlist form of a preset simulates bit-for-bit like the preset; eight kinds of mistake are reported with a usable message.
 - **Tolerance band** against brute-force corner simulation.
 - **Frequency response:** complex arithmetic, gain and phase at cutoff, roll-off slope, band-pass peak, and time-domain against frequency-domain agreement.
+- **Out-of-reach sketches:** the resting voltage against a long simulation, and a sketch that levels off above the input is fitted to a local optimum and reported with the right reason.
 - Dual-number arithmetic, LU on duals, singular-matrix reporting, MNA stamps, DC behaviour, unit parsing and formatting, the E12 series, fitting a partial noisy sketch, E12 snapping, identifiability, SPICE export.
 
 ## Run it locally
@@ -172,7 +174,7 @@ A local server is needed because browsers do not load ES modules from `file://`.
 - **Circuit selection is a search over five built-in topologies.** It does not invent a new one. A custom netlist is tuned, not restructured.
 - **Custom netlists have no drawn schematic.** The built-in circuits do.
 - **Fixed time step.** Accuracy is second order in `h`; very stiff value combinations inside one screen are resolved only as well as 1,200 steps allow.
-- **The sketch is the only specification.** A curve no candidate circuit can produce gets the closest fit, and the page says so.
+- **Not every drawing is a possible waveform.** A circuit of R, L and C fed a 5 V step cannot hover at 5.5 V, or ring at two unrelated speeds. The yellow trace is then the closest curve the circuit can make, the shaded area is what is left over, and the status line says which part of the drawing is out of reach. It never copies a sketch exactly unless a real circuit can.
 - **The tolerance band is first order** and worst case. It is a guide, not a Monte Carlo yield figure.
 - **E12 is coarse** (values about 20 % apart). When a fixed part leaves the search little room, snapping can cost a lot of accuracy, and the page reports the before and after error.
 - The **example sketches** are synthetic: the response of a hidden set of values plus a small wobble that imitates a hand. Freehand sketches go through exactly the same code.
