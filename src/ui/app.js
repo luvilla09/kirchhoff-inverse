@@ -3,6 +3,7 @@
 import { Real } from '../core/algebra.js';
 import { assemble } from '../core/transient.js';
 import { makeProblem, solve, snapToE12, identifiability, fitCircuit, rankCircuits, toleranceBand } from '../core/optimize.js';
+import { restingVoltage, restIsFixed, gapReport } from '../core/diagnose.js';
 import { parseNetlist, toSpice } from '../core/netlist.js';
 import { frequencyResponse, logSpace } from '../core/ac.js';
 import { formatEng, parseEng, nearestE12 } from '../core/units.js';
@@ -591,9 +592,11 @@ async function animateSolve(prob, start, result) {
   return after;
 }
 
-/** Honest caveats about a fit: an under-determined answer, or a sketch the circuit cannot follow. */
-function verdict(result, after) {
-  const rms = Math.sqrt(result.final.loss);
+/**
+ * Honest caveats about a fit: an under-determined answer, or a sketch the circuit cannot follow.
+ * `bestRms` is set after a search over every circuit: the smallest error any of them reached.
+ */
+function verdict(result, after, { bestRms = null } = {}) {
   const id = after ? identifiability(after.prob, after.ev) : { determined: true, flat: [] };
   if (!id.determined && id.flat.length > 1) {
     const names = id.flat.map((e) => e.name);
@@ -602,10 +605,27 @@ function verdict(result, after) {
       note: ` Note: ${names.slice(0, -1).join(', ')} and ${names.at(-1)} cannot be told apart from this sketch, because only a combination of them shapes the output. This is one of many equally good answers. Fix one of them to get a single answer.`,
     };
   }
-  if (rms > 0.04 * span()) {
-    return { kind: 'warn', note: ' That is the closest this circuit can get. Redraw the sketch, or press “Pick the circuit for me”.' };
+  // A real circuit cannot draw every curve. Say so, and say which part of the sketch is out of reach.
+  const probe = state.preset.probe;
+  const now = values();
+  const rest = restingVoltage(state.circuit, now, probe);
+  const gap = gapReport(state.target, result.final.y, rest);
+  if (gap.matched) return { kind: '', note: '' };
+  const lead = ' This is the closest this circuit can get, not an exact copy.';
+  if (gap.kind === 'level') {
+    const free = state.params.filter((p) => !p.locked).map((p) => p.name);
+    const at = Math.abs(rest) < 5e-4 ? '0 V' : volts(rest);
+    const why = restIsFixed(state.circuit, now, probe, free)
+      ? `with this input the circuit always comes to rest at ${at}, whatever its parts. Let the end of your curve settle at ${at} to close the gap`
+      : `the closest this circuit gets comes to rest at ${at}`;
+    return {
+      kind: 'warn',
+      note: `${lead} Your sketch levels off near ${volts(gap.sketchLevel)}, but ${why}. The shaded area is what is left over.`,
+    };
   }
-  return { kind: '', note: '' };
+  let next = ' Redraw that part, or press “Pick the circuit for me”.';
+  if (bestRms !== null) next = bestRms > gap.limit ? ' None of the built-in circuits follows it closely.' : '';
+  return { kind: 'warn', note: `${lead} The shaded area is the part of your drawing it cannot follow.${next}` };
 }
 
 function finish(text, v) {
@@ -705,7 +725,7 @@ async function pickCircuit() {
   const why = choice.simplestWins ? ', the simplest circuit within 15 % of the best fit' : '';
   finish(
     `Tried all ${PRESETS.length} circuits in ${ms} ms and picked ${nameOf(win.id)}${why}. RMS error ${volts(win.rms)}. The others: ${rest}.`,
-    verdict(win.result, after),
+    verdict(win.result, after, { bestRms: choice.ranking[0].rms }),
   );
 }
 
