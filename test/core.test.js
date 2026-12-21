@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { Real, dualAlgebra } from '../src/core/algebra.js';
+import { Real, Complex, dualAlgebra } from '../src/core/algebra.js';
+import { frequencyResponse, logSpace } from '../src/core/ac.js';
 import { luFactor, luSolve, symEig, SingularMatrixError } from '../src/core/linalg.js';
 import { Circuit, step } from '../src/core/circuit.js';
 import { assemble, simulate } from '../src/core/transient.js';
@@ -283,4 +284,46 @@ test('SPICE export lists every part with plain-number values', () => {
   const preset = PRESETS.find((p) => p.id === 'rc');
   const text = toSpice(preset.build(), { R: 6800, C: 100e-9 }, { title: 'RC', T: 5e-3, steps: 1200, probe: preset.probe });
   assert.equal(text, '* RC\nVs in 0 PWL(0 0 1n 5)\nR1 in out 6800\nC1 out 0 1e-7\n.tran 0.000004167 0.005\n* output: v(out)\n.end\n');
+});
+
+// ---- frequency response (complex algebra on the same solver) ----
+test('complex arithmetic: (1 + 2j)(3 − j) and its inverse', () => {
+  const p = Complex.mul({ re: 1, im: 2 }, { re: 3, im: -1 });
+  assert.deepEqual(p, { re: 5, im: 5 });
+  const q = Complex.div(p, { re: 3, im: -1 });
+  assert.ok(Math.abs(q.re - 1) < 1e-15 && Math.abs(q.im - 2) < 1e-15);
+});
+
+test('an RC low-pass is 3.01 dB down and lags 45 degrees at its cutoff', () => {
+  const preset = PRESETS.find((p) => p.id === 'rc');
+  const v = { R: 4.7e3, C: 100e-9 };
+  const [h] = frequencyResponse(preset.build(), v, preset.probe, [1 / (2 * Math.PI * v.R * v.C)]);
+  assert.ok(Math.abs(h.db - -3.0102999566) < 1e-8, `db ${h.db}`);
+  assert.ok(Math.abs(h.phase - -45) < 1e-9, `phase ${h.phase}`);
+});
+
+test('a loaded divider has the divider ratio at low frequency and rolls off at 20 dB per decade', () => {
+  const preset = PRESETS.find((p) => p.id === 'divider');
+  const v = { R1: 5.1e3, R2: 9.1e3, C: 220e-9 };
+  const [low, f1, f2] = frequencyResponse(preset.build(), v, preset.probe, [1e-3, 1e5, 1e6]);
+  assert.ok(Math.abs(low.mag - 9.1 / 14.2) < 1e-9);
+  assert.ok(Math.abs(f1.db - f2.db - 20) < 0.01, `slope ${f1.db - f2.db}`);
+});
+
+test('the band-pass peaks at 0 dB at its centre frequency', () => {
+  const preset = PRESETS.find((p) => p.id === 'bandpass');
+  const v = { L: 22e-3, C: 1e-6, R: 100 };
+  const f0 = 1 / (2 * Math.PI * Math.sqrt(v.L * v.C));
+  const resp = frequencyResponse(preset.build(), v, preset.probe, [f0 / 3, f0, f0 * 3]);
+  assert.ok(Math.abs(resp[1].mag - 1) < 1e-12);
+  assert.ok(resp[0].mag < 0.9 && resp[2].mag < 0.9);
+  assert.equal(logSpace(10, 1e6, 6).map((x) => Math.round(x)).join(), '10,100,1000,10000,100000,1000000');
+});
+
+test('time and frequency agree: the step response settles at the DC gain', () => {
+  const { circuit, params, probe } = parseNetlist(LADDER3);
+  const values = Object.fromEntries(params.map((p) => [p.name, p.value]));
+  const dc = frequencyResponse(circuit, values, probe, [1e-4])[0].mag;
+  const { y } = simulate(Real, circuit, values, { T: 50e-3, steps: 500, probe });
+  assert.ok(Math.abs(y[499] / 5 - dc) < 1e-6, `${y[499] / 5} vs ${dc}`);
 });
