@@ -200,40 +200,67 @@ function halton(index, base) {
 }
 const PRIMES = [2, 3, 5, 7, 11, 13];
 
-/** Coarse global sweep with the plain-float simulator. Returns candidates sorted by error. */
-export function scan(problem, { samples = 300 } = {}) {
+/** Simulations `from`..`to` of the low-discrepancy sweep, in the order they were tried. */
+function scanRange(problem, from, to) {
   const { k, lo, hi } = problem;
   const out = [];
-  for (let s = 1; s <= samples && k > 0; s++) {
+  for (let s = from; s <= to && k > 0; s++) {
     const u = Float64Array.from({ length: k }, (_, j) => lo[j] + (hi[j] - lo[j]) * halton(s, PRIMES[j % PRIMES.length]));
     const y = problem.simulateReal(problem.valuesFromU(u), 1);
     out.push({ u, loss: problem.lossOf(y), y, order: s });
   }
-  return out.sort((a, b) => a.loss - b.loss);
+  return out;
 }
 
+/** Coarse global sweep with the plain-float simulator. Returns candidates sorted by error. */
+export function scan(problem, { samples = 300 } = {}) {
+  return scanRange(problem, 1, samples).sort((a, b) => a.loss - b.loss);
+}
+
+const SCAN_SLICE = 40; // simulations per slice of the sweep
+
 /**
- * Full solve: scan, then refine the best starts (and the user's current values).
- * @returns {{values, final, history, scanned, stats}}
+ * The full search as a sequence of short slices: the sweep in batches, then one
+ * refinement run per starting point (the best of the sweep, and the user's current
+ * values). Every `yield` is a place where the caller may pause. `solve` runs the slices
+ * back to back; `solveAsync` hands control back between them, so a page stays
+ * responsive while it searches. Both return exactly the same answer.
  */
-export function solve(problem, startValues, { optimizer = 'lm', samples = 300, starts = 3, maxIter = 60 } = {}) {
-  const t0 = now();
+function* solveSlices(problem, startValues, { optimizer = 'lm', samples = 300, starts = 3, maxIter = 60 } = {}) {
   const before = { ...problem.counters };
-  const scanned = scan(problem, { samples });
+  let ms = 0; // time spent computing, not waiting between slices
+  let t = now();
+  const lap = () => {
+    ms += now() - t;
+  };
+
+  const scanned = [];
+  for (let from = 1; from <= samples; from += SCAN_SLICE) {
+    scanned.push(...scanRange(problem, from, Math.min(samples, from + SCAN_SLICE - 1)));
+    lap();
+    yield;
+    t = now();
+  }
+  scanned.sort((a, b) => a.loss - b.loss);
+
   const seeds = [...scanned.slice(0, starts).map((s) => s.u), problem.uFromValues(startValues)];
-  const runs =
-    optimizer === 'adam'
-      ? seeds.slice(0, 1).map((u) => adam(problem, u))
-      : seeds.map((u) => levenbergMarquardt(problem, u, { maxIter }));
+  const runs = [];
+  for (const u of optimizer === 'adam' ? seeds.slice(0, 1) : seeds) {
+    runs.push(optimizer === 'adam' ? adam(problem, u) : levenbergMarquardt(problem, u, { maxIter }));
+    lap();
+    yield;
+    t = now();
+  }
   runs.sort((a, b) => a.final.loss - b.final.loss);
   const best = runs[0];
+  lap();
   return {
     values: problem.valuesFromU(best.final.u),
     final: best.final,
     history: best.history,
     scanned,
     stats: {
-      ms: now() - t0,
+      ms,
       optimizer,
       iterations: best.history.length - 1,
       starts: runs.length,
@@ -241,6 +268,27 @@ export function solve(problem, startValues, { optimizer = 'lm', samples = 300, s
       dualSims: problem.counters.dual - before.dual,
     },
   };
+}
+
+/** Full solve: sweep, then refine the best starts (and the user's current values). */
+export function solve(problem, startValues, options) {
+  const slices = solveSlices(problem, startValues, options);
+  let step = slices.next();
+  while (!step.done) step = slices.next();
+  return step.value;
+}
+
+const nextTask = () => new Promise((resolve) => setTimeout(resolve));
+
+/** The same solve, pausing between slices. `pause` returns a promise; by default it waits for the next task. */
+export async function solveAsync(problem, startValues, options, pause = nextTask) {
+  const slices = solveSlices(problem, startValues, options);
+  let step = slices.next();
+  while (!step.done) {
+    await pause();
+    step = slices.next();
+  }
+  return step.value;
 }
 
 /**
@@ -312,12 +360,25 @@ export function chooseCircuit(candidates, { span = 12, ...shared }) {
 }
 
 /** Fit one candidate circuit. A lighter search than `solve` defaults, since most candidates lose. */
-export function fitCircuit(candidate, { T, steps, target, oversample = 2 }) {
+const FIT_OPTIONS = { samples: 200, starts: 2, maxIter: 30 }; // a lighter search, run once per circuit
+
+function fitSetup(candidate, { T, steps, target, oversample = 2 }) {
   const { id, circuit, probe, params } = candidate;
   const problem = makeProblem({ circuit, probe, T, steps, params, target, oversample });
   const start = Object.fromEntries(params.map((p) => [p.name, p.value]));
-  const result = solve(problem, start, { samples: 200, starts: 2, maxIter: 30 });
-  return { id, rms: Math.sqrt(result.final.loss), parts: params.length, problem, start, result };
+  const wrap = (result) => ({ id, rms: Math.sqrt(result.final.loss), parts: params.length, problem, start, result });
+  return { problem, start, wrap };
+}
+
+export function fitCircuit(candidate, shared) {
+  const { problem, start, wrap } = fitSetup(candidate, shared);
+  return wrap(solve(problem, start, FIT_OPTIONS));
+}
+
+/** The same fit, pausing between slices of the search. */
+export async function fitCircuitAsync(candidate, shared, pause) {
+  const { problem, start, wrap } = fitSetup(candidate, shared);
+  return wrap(await solveAsync(problem, start, FIT_OPTIONS, pause));
 }
 
 /** Occam's razor over fitted candidates: the fewest parts among the near-best fits. */
