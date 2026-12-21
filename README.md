@@ -1,16 +1,24 @@
 # Kirchhoff⁻¹
 
+[![tests](https://github.com/luvilla09/kirchhoff-inverse/actions/workflows/test.yml/badge.svg)](https://github.com/luvilla09/kirchhoff-inverse/actions/workflows/test.yml)
+![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen)
+![licence: MIT](https://img.shields.io/badge/licence-MIT-blue)
+
 **A circuit simulator that runs backwards.** Sketch the voltage you want to see on the scope. Kirchhoff⁻¹ picks the circuit, works out the resistor, inductor and capacitor values that make it produce your sketch, and snaps them to parts you can buy.
 
 - **Live demo:** https://luvilla09.github.io/kirchhoff-inverse/
 - **Demo video:** _link added after upload_
 - Built solo for **Arbiter Hacks V1** (General Track) on 20 December 2026.
 
-![A hand-drawn ringing waveform is sketched on the RC tab; the search tries every circuit, switches to the series RLC, walks the trace onto the sketch and snaps the parts to stock values](docs/demo.gif)
+![A ringing waveform is sketched on the RC tab; the search tries every circuit, switches to the series RLC, walks the trace onto the sketch and snaps the parts to stock values](docs/demo.gif)
 
 ## Try it in 30 seconds
 
-1. Open the live demo and draw a curve on the screen (or press **Load the example sketch**).
+**One click:** open the live demo and press **Play the demo**. It sketches a ringing curve on the wrong circuit, picks the right one, finds the parts and rounds them to stock values, in about ten seconds.
+
+Or by hand:
+
+1. Draw a curve on the screen (or press **Load the example sketch**).
 2. Press **Pick the circuit for me**. It fits all five built-in circuits to your sketch, switches to the simplest one that matches, and walks the yellow trace onto your white sketch.
 3. Press **Snap to E12 values** to round the answer to real stock parts and see what that costs in accuracy.
 4. Press **Copy SPICE netlist** and paste the design into LTspice or ngspice to check it in another simulator.
@@ -26,6 +34,7 @@ Already know the circuit? Choose its tab and press **Find the parts**. Have a ci
 | **Any linear circuit** | A small SPICE-like netlist language: any network of R, L, C and step sources, with `?` marking the parts to solve for. |
 | **Stock parts** | Searches the neighbouring E12 values jointly for the best buildable set. |
 | **Tolerance band** | Shows how far the output can move if every part is off by 5 %, computed from exact sensitivities. |
+| **Frequency response** | A Bode magnitude plot of the current design, from the same circuit equations solved on complex numbers. |
 | **Honest answers** | Detects when a sketch cannot pin down every part (an RC filter only depends on R·C) and names the parts that trade off. |
 | **Export** | Copies the design as a SPICE netlist. |
 | **Glass box** | Live MNA matrix with per-part stamps, sensitivity curves, error per solver step, and the numerical checks running in the page. |
@@ -35,6 +44,8 @@ Already know the circuit? Choose its tab and press **Find the parts**. Have a ci
 Ordinary circuit simulators (SPICE, LTspice, Falstad's CircuitJS) answer "what does this circuit do?". This project answers the inverse question, "which circuit does this?", with a simulator whose every arithmetic step is differentiable.
 
 Everything is written from scratch in plain JavaScript. There is no simulation, linear-algebra, autodiff, optimisation or charting library, no framework and no build step.
+
+**One solver, three number systems.** The circuit equations are written once against a tiny arithmetic interface. Feed them plain numbers and you get the waveform. Feed them dual numbers and you also get its exact derivatives. Feed them complex numbers and you get the frequency response.
 
 ```mermaid
 flowchart LR
@@ -48,15 +59,17 @@ flowchart LR
   O --> S[E12 snap]
   O --> P[Pick topology]
   T --> B[Tolerance band]
+  M -.->|complex numbers| F[Frequency response]
 ```
 
 | Piece | File | What it does |
 |---|---|---|
-| Number algebras | `src/core/algebra.js` | Plain floats and dual numbers behind one interface |
+| Number algebras | `src/core/algebra.js` | Plain floats, dual numbers and complex numbers behind one interface |
 | Linear algebra | `src/core/linalg.js` | LU with partial pivoting, generic over the algebra; Jacobi eigen-solver |
 | Netlist model | `src/core/circuit.js` | Nodes, R, L, C, voltage sources, source waveforms |
 | Simulator | `src/core/transient.js` | Modified nodal analysis, trapezoidal and backward-Euler integration |
 | Inverse design | `src/core/optimize.js` | Halton sweep, Levenberg–Marquardt, Adam, E12 snapping, circuit selection, tolerance band, identifiability test |
+| Frequency response | `src/core/ac.js` | AC analysis: the same stamping and LU code on complex numbers |
 | Netlist text | `src/core/netlist.js` | Parser with line-numbered errors, SPICE export |
 | Ground truth | `src/core/verify.js` | Checks shared by the test suite and the page |
 | Page | `src/ui/*`, `src/presets.js` | Drawable oscilloscope screen, schematic, charts, matrix inspector |
@@ -96,6 +109,10 @@ Forward mode is the right choice here. There are 1 to 8 parameters and about 1,2
 - **Tolerance band.** One dual-number run with every part as a variable gives `S_j(t) = ∂v/∂ln(value_j)`. If each part may be off by a factor `1 ± tol`, the output moves by at most `Σ|S_j(t)|·ln(1 + tol)` to first order. A test compares this with brute-force simulation of every corner.
 - **Identifiability.** If a sketch cannot pin down every free part, the smallest eigenvalue of the scaled `JᵀJ` is zero. The page detects this and says which parts trade off against each other.
 
+### 5. Frequency response
+
+For a sine wave at angular frequency `ω`, a capacitor is the admittance `jωC` and an inductor `1/(jωL)`. Kirchhoff's laws keep the form `A·x = z`, now with complex entries. `ac.js` passes a `Complex` algebra to the stamping routine and LU solver the time-domain simulator already uses, so the Bode plot costs about forty lines. Tests check it against textbook values: 3.01 dB down and 45° of lag at an RC filter's cutoff, a gain of Q at resonance, 20 dB per decade of roll-off, and agreement between the DC gain and where the step response settles.
+
 ### Your own netlist
 
 ```
@@ -113,7 +130,7 @@ One part per line: name, two nodes, value. `?` after a value lets the solver cho
 
 ## Verification
 
-`node --test` runs 36 tests. Eleven of them are ground-truth checks (closed-form responses, finite differences, residuals); the page runs the same eleven in your browser under **Numerical checks**.
+`node --test` runs 42 tests, and GitHub Actions runs them on every push. Twelve of them are ground-truth checks (closed-form responses, finite differences, residuals); the page runs the same twelve in your browser under **Numerical checks**.
 
 | Check | Measured | Limit |
 |---|---|---|
@@ -127,6 +144,7 @@ One part per line: name, two nodes, value. `?` after a value lets the solver cho
 | `∂v/∂ln R` against `−V(t/τ)e^(−t/τ)` | 0.026 mV | 0.10 mV |
 | Hidden R and L recovered from the waveform alone | 4.9 × 10⁻¹⁵ relative | 10⁻⁶ |
 | Levenberg–Marquardt error never increases | holds | |
+| Frequency response at RC cutoff and RLC resonance | 2.2 × 10⁻¹⁶ relative | 10⁻¹² |
 | LU residual on a 6×6 system | 2.7 × 10⁻¹⁵ | 10⁻¹² |
 
 The other tests cover:
@@ -134,6 +152,7 @@ The other tests cover:
 - **Circuit selection:** given only the waveform of an RLC, RC, band-pass or divider circuit, the search picks that circuit.
 - **Custom netlists:** a third-order filter typed as text is tuned back to hidden values from its waveform alone; the netlist form of a preset simulates bit-for-bit like the preset; eight kinds of mistake are reported with a usable message.
 - **Tolerance band** against brute-force corner simulation.
+- **Frequency response:** complex arithmetic, gain and phase at cutoff, roll-off slope, band-pass peak, and time-domain against frequency-domain agreement.
 - Dual-number arithmetic, LU on duals, singular-matrix reporting, MNA stamps, DC behaviour, unit parsing and formatting, the E12 series, fitting a partial noisy sketch, E12 snapping, identifiability, SPICE export.
 
 ## Run it locally
@@ -157,7 +176,7 @@ A local server is needed because browsers do not load ES modules from `file://`.
 - **The tolerance band is first order** and worst case. It is a guide, not a Monte Carlo yield figure.
 - **E12 is coarse** (values about 20 % apart). When a fixed part leaves the search little room, snapping can cost a lot of accuracy, and the page reports the before and after error.
 - The **example sketches** are synthetic: the response of a hidden set of values plus a small wobble that imitates a hand. Freehand sketches go through exactly the same code.
-- Tested in Chrome on desktop and at phone size. Not yet tested in Safari or Firefox.
+- Tested by automated runs in Chrome, Firefox and WebKit (Safari's engine) on desktop, and at phone size in Chrome. Not tested on a physical phone or tablet.
 
 ## Prior art and what is new here
 
@@ -174,7 +193,7 @@ This project was built with Claude (Anthropic's AI assistant). Claude researched
 ## What I would do next
 
 - Diodes and transistors through Newton–Raphson iteration with nonlinear companion models.
-- Targets in the frequency domain: draw a Bode plot, get a filter.
+- Targets in the frequency domain: draw the Bode plot you want, get the filter. The frequency response is already computed; fitting it needs dual-complex numbers.
 - Monte Carlo yield on top of the first-order tolerance band.
 - A drawn schematic for custom netlists, and topology search beyond the built-in five.
 

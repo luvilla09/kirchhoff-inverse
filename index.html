@@ -47,6 +47,7 @@
         <canvas id="scope" aria-label="Oscilloscope screen. Draw the target waveform with a pointer, or use the Load the example sketch button."></canvas>
         <div class="under">
           <div class="tools">
+            <button class="btn btn-demo" id="demo" type="button">Play the demo</button>
             <button class="btn" id="example" type="button">Load the example sketch</button>
             <button class="btn" id="clear" type="button">Clear the sketch</button>
           </div>
@@ -111,14 +112,20 @@
       <p class="note" id="sens-note"></p>
     </div>
     <div class="panel">
-      <h2>The equations being solved</h2>
-      <div class="matrix-wrap" id="matrix"></div>
-      <p class="note" id="matrix-note"></p>
+      <h2>Frequency response</h2>
+      <canvas id="bode" class="chart"></canvas>
+      <p class="note" id="bode-note"></p>
     </div>
   </section>
 
   <section class="lower">
     <div class="panel">
+      <div class="block">
+        <h2>The equations being solved</h2>
+        <div class="matrix-wrap" id="matrix"></div>
+        <p class="note" id="matrix-note"></p>
+      </div>
+      <div class="block">
       <h2>How it works</h2>
       <ol class="how">
         <li><strong>Write Kirchhoff’s laws as a matrix.</strong> Every part stamps a few numbers into <code>A·x = z</code> (modified nodal analysis). <code>x</code> holds the node voltages and the source current.</li>
@@ -126,7 +133,8 @@
         <li><strong>Carry derivatives along.</strong> Every number is a dual number <code>a + bε</code> with <code>ε² = 0</code>. The same solver code then returns the output and its exact derivative with respect to each part, at every instant.</li>
         <li><strong>Fit the sketch.</strong> A sweep of 300 candidates picks the starting points. Levenberg–Marquardt refines them with those derivatives, working on the logarithm of each value. Run on every circuit, the same search picks the topology. The nearest E12 stock values are then searched for the best set you can buy.</li>
       </ol>
-      <p class="note">Everything above is written from scratch in plain JavaScript: no simulation, maths or charting library.</p>
+      <p class="note">One solver, three number systems: plain numbers give the waveform, dual numbers add its derivatives, and complex numbers give the frequency response. Everything is written from scratch in plain JavaScript, with no simulation, maths or charting library.</p>
+      </div>
     </div>
     <div class="panel">
       <h2>Numerical checks</h2>
