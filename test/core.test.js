@@ -7,7 +7,7 @@ import { luFactor, luSolve, symEig, SingularMatrixError } from '../src/core/lina
 import { Circuit, step } from '../src/core/circuit.js';
 import { assemble, simulate } from '../src/core/transient.js';
 import { formatEng, parseEng, e12Bracket, nearestE12, isE12 } from '../src/core/units.js';
-import { makeProblem, solve, snapToE12, identifiability, adam, chooseCircuit, toleranceBand } from '../src/core/optimize.js';
+import { makeProblem, solve, solveAsync, snapToE12, identifiability, adam, chooseCircuit, fitCircuit, fitCircuitAsync, toleranceBand } from '../src/core/optimize.js';
 import { parseNetlist, toSpice, NetlistError } from '../src/core/netlist.js';
 import { PRESETS, STEPS, OVERSAMPLE } from '../src/presets.js';
 import { runChecks } from '../src/core/verify.js';
@@ -419,4 +419,30 @@ test('part shorthand such as 4k7 and 2M2 is read like 4.7k and 2.2M', () => {
   near(parseEng('4n7'), 4.7e-9);
   near(parseEng('4.7k'), 4700);
   assert.ok(Number.isNaN(parseEng('k7')));
+});
+
+// ---- the search in slices ----
+test('the search that pauses between slices returns exactly what the one-shot search returns', async () => {
+  const target = rlcTarget();
+  let pauses = 0;
+  const quick = solve(rlcProblem(target), { R: 220, L: 10e-3, C: 1e-6 });
+  const sliced = await solveAsync(rlcProblem(target), { R: 220, L: 10e-3, C: 1e-6 }, undefined, async () => {
+    pauses++;
+  });
+  assert.deepEqual(sliced.values, quick.values);
+  assert.equal(sliced.final.loss, quick.final.loss);
+  assert.equal(sliced.stats.iterations, quick.stats.iterations);
+  assert.equal(sliced.stats.realSims, quick.stats.realSims);
+  // 300 sweeps in batches of 40, then four refinement runs: the caller gets a dozen chances to breathe
+  assert.equal(pauses, 12);
+});
+
+test('fitting a circuit in slices picks the same values as fitting it in one go', async () => {
+  const preset = PRESETS.find((p) => p.id === 'rlc');
+  const candidate = () => ({ id: preset.id, circuit: preset.build(), probe: preset.probe, params: preset.params.map((q) => ({ ...q })) });
+  const shared = { T: 10e-3, steps: STEPS, target: rlcTarget(), oversample: OVERSAMPLE };
+  const quick = fitCircuit(candidate(), shared);
+  const sliced = await fitCircuitAsync(candidate(), shared);
+  assert.deepEqual(sliced.result.values, quick.result.values);
+  assert.equal(sliced.rms, quick.rms);
 });
