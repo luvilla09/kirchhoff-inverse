@@ -232,7 +232,7 @@ export class Scope {
     ctx.fillText('Draw the output you want', p.x + p.w * 0.6, cy);
     ctx.fillStyle = COLORS.textSoft;
     ctx.font = `${small ? 12 : 14}px ${FONT_SANS}`;
-    ctx.fillText('Drag across the screen with a mouse or a finger.', p.x + p.w * 0.6, cy + (small ? 22 : 28));
+    ctx.fillText(small ? 'Drag across the screen.' : 'Drag across the screen with a mouse or a finger.', p.x + p.w * 0.6, cy + (small ? 22 : 28));
   }
 
   draw() {

@@ -79,10 +79,27 @@ function syncReadouts() {
   $('level').textContent = `${state.level} V input step`;
 }
 
-function say(text, kind = '') {
+const IDLE_HINT = 'Draw the output you want on the screen, or load the example sketch. Then press “Find the parts”.';
+const SKETCH_HINT = 'Sketch ready. Press “Find the parts”, or “Pick the circuit for me” to try the built-in circuits.';
+
+/**
+ * The status line. `tag` marks text that goes out of date when the design changes:
+ * 'result' for the outcome of a search, 'edit' for a note about a typed value.
+ */
+function say(text, kind = '', tag = '') {
   const node = $('status');
   node.textContent = text;
   node.className = `status ${kind}`.trim();
+  state.statusTag = tag;
+}
+
+/** After a part or the time axis changes, a search result no longer describes what is on screen. */
+function retireStatus() {
+  if (state.statusTag === 'result') {
+    say(scope.hasSketch ? 'The design changed since that search. Press “Find the parts” to fit the sketch again.' : IDLE_HINT);
+  } else if (state.statusTag === 'edit') {
+    say(scope.hasSketch ? SKETCH_HINT : IDLE_HINT);
+  }
 }
 
 function commit(v) {
@@ -168,7 +185,7 @@ function buildRows() {
       }
       text.blur();
       afterEdit();
-      if (note) say(note, 'warn');
+      if (note) say(note, 'warn', 'edit');
     };
     text.addEventListener('focus', () => text.select());
     text.addEventListener('change', apply);
@@ -186,8 +203,13 @@ function buildRows() {
     });
 
     row.append(name, slider, text, lock);
+    // the matrix lights up for a pointer, for keyboard focus, and stays lit after a tap
     row.addEventListener('pointerenter', () => setHover(p.name));
-    row.addEventListener('pointerleave', () => setHover(null));
+    row.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'mouse') setHover(null);
+    });
+    row.addEventListener('focusin', () => setHover(p.name));
+    row.addEventListener('focusout', () => setHover(null));
     box.append(row);
   });
 }
@@ -262,7 +284,7 @@ function drawMatrix() {
     });
   });
   $('matrix').replaceChildren(table);
-  $('matrix-note').textContent = `A·x = z at a time step of ${formatEng(h, 's')}. Point at a part to see the entries it stamps. Capacitors appear as 2C/h, inductors as h/2L.`;
+  $('matrix-note').textContent = `A·x = z at a time step of ${formatEng(h, 's')}. Point at a part, tap it or tab to it, to see the entries it stamps. Capacitors appear as 2C/h, inductors as h/2L.`;
   if (state.hover) setHover(state.hover);
 }
 
@@ -384,6 +406,7 @@ function afterEdit() {
   refresh();
   drawLoss();
   setState('ready', scope.hasSketch ? 'Sketch ready' : 'Ready');
+  retireStatus();
 }
 
 function setBusy(busy) {
@@ -630,7 +653,7 @@ function verdict(result, after, { bestRms = null } = {}) {
 
 function finish(text, v) {
   setState(v.kind === 'warn' ? 'warn' : 'ok', v.kind === 'warn' ? 'Best fit' : 'Matched');
-  say(text + v.note, v.kind);
+  say(text + v.note, v.kind, 'result');
 }
 
 async function findParts() {
@@ -667,7 +690,7 @@ async function findParts() {
   const after = await animateSolve(prob, start, result);
   const method = result.stats.optimizer === 'adam' ? 'Adam' : 'Levenberg–Marquardt';
   finish(
-    `Found in ${Math.round(result.stats.ms)} ms: a sweep of ${result.stats.realSims} candidates, then ${result.stats.iterations} ${method} steps. RMS error ${volts(Math.sqrt(result.final.loss))}.`,
+    `Found in ${Math.round(result.stats.ms)} ms: a sweep of ${result.stats.realSims} candidates, then ${result.stats.iterations} ${method} step${result.stats.iterations === 1 ? '' : 's'}. RMS error ${volts(Math.sqrt(result.final.loss))}.`,
     verdict(result, after),
   );
 }
@@ -724,7 +747,7 @@ async function pickCircuit() {
     .join(', ');
   const why = choice.simplestWins ? ', the simplest circuit within 15 % of the best fit' : '';
   finish(
-    `Tried all ${PRESETS.length} circuits in ${ms} ms and picked ${nameOf(win.id)}${why}. RMS error ${volts(win.rms)}. The others: ${rest}.`,
+    `Tried the ${PRESETS.length} built-in circuits in ${ms} ms and picked ${nameOf(win.id)}${why}. RMS error ${volts(win.rms)}. The others: ${rest}.`,
     verdict(win.result, after, { bestRms: choice.ranking[0].rms }),
   );
 }
@@ -779,7 +802,7 @@ async function snap() {
   commit(after);
   refresh();
   setState('ok', 'Snapped to E12');
-  say(message);
+  say(message, '', 'result');
 }
 
 /**
