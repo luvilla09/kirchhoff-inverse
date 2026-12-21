@@ -4,7 +4,7 @@
  */
 
 import { formatEng } from '../core/units.js';
-import { COLORS, FONT_MONO, FONT_SANS } from './theme.js';
+import { COLORS, FONT_MONO, FONT_SANS, FONT_DISPLAY } from './theme.js';
 
 const HINT_PERIOD = 4600; // ms for one loop of the "draw here" invitation
 
@@ -228,7 +228,7 @@ export class Scope {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = COLORS.text;
-    ctx.font = `700 ${small ? 16 : 21}px ${FONT_SANS}`;
+    ctx.font = `800 ${small ? 16 : 22}px ${FONT_DISPLAY}`;
     ctx.fillText('Draw the output you want', p.x + p.w * 0.6, cy);
     ctx.fillStyle = COLORS.textSoft;
     ctx.font = `${small ? 12 : 14}px ${FONT_SANS}`;

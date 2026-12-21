@@ -76,7 +76,7 @@ function setState(kind, label) {
 function syncReadouts() {
   $('vdiv').textContent = `${state.axes.vDiv} V/div`;
   $('tdiv').textContent = `${formatEng(state.T / 10, 's', { trim: true })}/div`;
-  $('level').textContent = `${state.level} V input step`;
+  $('level').textContent = `${state.level} V input`;
 }
 
 const IDLE_HINT = 'Draw the output you want on the screen, or load the example sketch. Then press “Find the parts”.';
@@ -897,8 +897,11 @@ function verify() {
     for (const c of checks) {
       const tr = table.insertRow();
       const mark = tr.insertCell();
-      mark.className = `mark ${c.pass ? '' : 'fail'}`.trim();
-      mark.textContent = c.pass ? 'pass' : 'fail';
+      mark.className = 'mark';
+      const badge = document.createElement('span');
+      badge.className = `badge ${c.pass ? '' : 'fail'}`.trim();
+      badge.textContent = c.pass ? 'pass' : 'fail';
+      mark.append(badge);
       const what = tr.insertCell();
       const strong = document.createElement('strong');
       strong.textContent = c.name;
@@ -912,6 +915,10 @@ function verify() {
     }
     $('checks').replaceChildren(table);
     const passed = checks.filter((c) => c.pass).length;
+    // the small light in the top bar: the page tested itself when it opened
+    const health = $('health');
+    health.dataset.kind = passed === checks.length ? 'ok' : 'warn';
+    health.lastElementChild.textContent = `${passed} of ${checks.length} checks pass`;
     summary.textContent = `${passed} of ${checks.length} checks pass. They compare the simulator with textbook closed-form answers and finite differences, and ran in your browser just now in ${Math.round(ms)} ms.`;
   }, 80);
 }
