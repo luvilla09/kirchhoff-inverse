@@ -123,7 +123,7 @@ export function gapReport(target, y, rest = null) {
   }
   const sketchLevel = sumSketch / tail.length;
   const fitLevel = sumFit / tail.length;
-  const settled = tHi - tLo <= 0.25 * swing; // hand wobble allowed
+  const settled = tHi - tLo <= Math.max(0.25 * swing, 4 * MATCH_FLOOR); // hand wobble allowed, and a flat line counts
   if (
     rest !== null &&
     settled &&

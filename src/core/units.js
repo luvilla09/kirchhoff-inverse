@@ -38,6 +38,9 @@ const MULTIPLIER = {
 
 /** "4.7k", "100 nF", "22mH", "1e-6", "0,47 µ" -> number. Returns NaN if it cannot be read. */
 export function parseEng(text) {
+  // the shorthand printed on parts and schematics: 4k7 = 4.7 k, 2M2 = 2.2 M, 4R7 = 4.7
+  const infix = String(text).trim().match(/^(\d+)([RkKMmuµμnp])(\d+)$/);
+  if (infix) return parseFloat(`${infix[1]}.${infix[3]}`) * (infix[2] === 'R' ? 1 : MULTIPLIER[infix[2]]);
   const m = String(text)
     .trim()
     .replace(',', '.')
