@@ -202,4 +202,4 @@ This project was built with Claude (Anthropic's AI assistant). Claude researched
 
 ## Licence
 
-Code: MIT, see [LICENSE](LICENSE). Fonts: B612 and B612 Mono, SIL Open Font License 1.1, see `assets/fonts/OFL.txt`.
+Code: MIT, see [LICENSE](LICENSE). Fonts: Syne, IBM Plex Sans and JetBrains Mono, each under the SIL Open Font License 1.1; see the `OFL-*.txt` files in `assets/fonts/`.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#0b1019">
+<meta name="theme-color" content="#07090f">
 <title>Kirchhoff⁻¹: the circuit simulator that runs backwards</title>
 <meta name="description" content="Draw the waveform you want. A from-scratch differentiable circuit simulator finds the resistor, inductor and capacitor values that produce it.">
 <meta property="og:type" content="website">
@@ -13,21 +13,31 @@
 <meta property="og:image" content="https://luvilla09.github.io/kirchhoff-inverse/docs/screenshot.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23121927'/%3E%3Cpath d='M7 32C11 14 17 14 21 32S31 50 35 32l3-11 6 22 6-22 3 11h4' fill='none' stroke='%23ffd23f' stroke-width='4.5' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="preload" href="assets/fonts/b612-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/b612-mono-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/syne-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/jetbrains-mono-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 
 <header class="masthead">
-  <div class="brand">
-    <svg viewBox="0 0 64 64" aria-hidden="true">
-      <rect x="1" y="1" width="62" height="62" rx="14" class="brand-tile"/>
-      <path d="M7 32C11 14 17 14 21 32S31 50 35 32l3-11 6 22 6-22 3 11h4" class="brand-wave"/>
-    </svg>
-    <h1>Kirchhoff<sup>−1</sup></h1>
+  <div class="topbar">
+    <a class="brand" href="./" aria-label="Kirchhoff inverse, home">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect x="1" y="1" width="62" height="62" rx="14" class="brand-tile"/>
+        <path d="M7 32C11 14 17 14 21 32S31 50 35 32l3-11 6 22 6-22 3 11h4" class="brand-wave"/>
+      </svg>
+      <span class="wordmark">Kirchhoff<sup>−1</sup></span>
+    </a>
+    <div class="topbar-right">
+      <span class="pill" id="health" data-kind="ready"><i></i><span>Running checks</span></span>
+      <a class="pill pill-link" href="https://github.com/luvilla09/kirchhoff-inverse">Source on GitHub</a>
+    </div>
   </div>
-  <p class="lede"><strong>A circuit simulator that runs backwards.</strong> Sketch the voltage you want to see, and it works out the resistor, inductor and capacitor values that produce it.</p>
+  <div class="hero">
+    <h1><span class="line">A circuit simulator</span> <span class="line grad">that runs backwards.</span></h1>
+    <p class="lede">Sketch the voltage you want to see. It picks the circuit, works out the resistor, inductor and capacitor values that produce it, and rounds them to parts you can buy.</p>
+  </div>
 </header>
 
 <main>
@@ -39,8 +49,8 @@
         <div class="readouts">
           <span class="chip"><i class="key key-trace"></i>Circuit output <b id="vdiv"></b></span>
           <span class="chip"><i class="key key-sketch"></i>Your sketch</span>
-          <span class="chip"><i class="key key-dash"></i><span id="level">5 V input step</span></span>
-          <span class="chip"><i class="key key-gap"></i>Gap</span>
+          <span class="chip"><i class="key key-dash"></i><span id="level">5 V input</span></span>
+          <span class="chip chip-gap"><i class="key key-gap"></i>Gap</span>
           <span class="chip">Time <b id="tdiv"></b></span>
           <span class="state" id="state" data-kind="ready"><i></i><span>Ready</span></span>
         </div>
@@ -100,19 +110,24 @@
     </div>
   </section>
 
-  <section class="panels" aria-label="Under the hood">
+  <div class="section-head">
+    <h2 id="hood">Under the hood</h2>
+    <p>One solver, three number systems. Plain numbers give the waveform, dual numbers add its exact derivatives, and complex numbers give the frequency response. All of it is written from scratch in plain JavaScript and computed live from the circuit above.</p>
+  </div>
+
+  <section class="panels" aria-labelledby="hood">
     <div class="panel">
-      <h2>Error after each step</h2>
+      <h3>Error after each step</h3>
       <canvas id="loss" class="chart" role="img" aria-label="Chart: RMS error between the sketch and the circuit after each solver step, on a logarithmic scale."></canvas>
       <p class="note">RMS distance between the sketch and the circuit, on a logarithmic scale.</p>
     </div>
     <div class="panel">
-      <h2>How each part moves the output</h2>
+      <h3>How each part moves the output</h3>
       <canvas id="sens" class="chart" role="img" aria-label="Chart: how the output would change at each instant if each free part grew. Described in the note below."></canvas>
       <p class="note" id="sens-note"></p>
     </div>
     <div class="panel">
-      <h2>Frequency response</h2>
+      <h3>Frequency response</h3>
       <canvas id="bode" class="chart" role="img" aria-label="Chart: gain of the circuit against frequency. The key figures are in the note below."></canvas>
       <p class="note" id="bode-note"></p>
     </div>
@@ -121,23 +136,23 @@
   <section class="lower">
     <div class="panel">
       <div class="block">
-        <h2>The equations being solved</h2>
+        <h3>The equations being solved</h3>
         <div class="matrix-wrap" id="matrix"></div>
         <p class="note" id="matrix-note"></p>
       </div>
       <div class="block">
-      <h2>How it works</h2>
+      <h3>How it works</h3>
       <ol class="how">
         <li><strong>Write Kirchhoff’s laws as a matrix.</strong> Every part stamps a few numbers into <code>A·x = z</code> (modified nodal analysis). <code>x</code> holds the node voltages and the source current.</li>
         <li><strong>Step through time.</strong> The trapezoidal rule turns each capacitor into a conductance <code>2C/h</code> and each inductor into <code>h/2L</code>, plus a current source that remembers the previous step. <code>A</code> never changes, so it is factorised once and every step is a single substitution.</li>
         <li><strong>Carry derivatives along.</strong> Every number is a dual number <code>a + bε</code> with <code>ε² = 0</code>. The same solver code then returns the output and its exact derivative with respect to each part, at every instant.</li>
         <li><strong>Fit the sketch.</strong> A sweep of 300 candidates picks the starting points. Levenberg–Marquardt refines them with those derivatives, working on the logarithm of each value. Run on every circuit, the same search picks the topology. The nearest E12 stock values are then searched for the best set you can buy.</li>
       </ol>
-      <p class="note">One solver, three number systems: plain numbers give the waveform, dual numbers add its derivatives, and complex numbers give the frequency response. Everything is written from scratch in plain JavaScript, with no simulation, maths or charting library.</p>
+      <p class="note">No simulation, maths or charting library is used anywhere on this page.</p>
       </div>
     </div>
     <div class="panel">
-      <h2>Numerical checks</h2>
+      <h3>Numerical checks</h3>
       <p class="note" id="checks-summary">Running the checks…</p>
       <div id="checks"></div>
       <button class="btn" id="recheck" type="button">Run the checks again</button>
